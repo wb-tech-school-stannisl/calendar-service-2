@@ -1,7 +1,7 @@
 package calendar
 
 import (
-	"calendar-service/internal/domain"
+	calendardomain "calendar-service/internal/domain"
 	"context"
 	"time"
 
@@ -18,48 +18,69 @@ func New(db *gorm.DB) *Repository {
 	}
 }
 
-func (r *Repository) GetAll(ctx context.Context) ([]domain.CalendarEvent, error) {
-	var events []domain.CalendarEvent
+func (r *Repository) GetAll(ctx context.Context) ([]calendardomain.Event, error) {
+	var events []Event
 	err := r.db.WithContext(ctx).Find(&events).Error
 
-	return events, err
+	dEvents := make([]calendardomain.Event, len(events))
+	for i, event := range events {
+		dEvents[i] = toDomain(event)
+	}
+
+	return dEvents, err
 }
 
-func (r *Repository) GetAllByUserId(ctx context.Context, userId uint) ([]domain.CalendarEvent, error) {
-	var events []domain.CalendarEvent
+func (r *Repository) GetAllByUserId(ctx context.Context, userId uint) ([]calendardomain.Event, error) {
+	var events []Event
 	err := r.db.WithContext(ctx).Where("user_id = ?", userId).Find(&events).Error
 
-	return events, err
+	dEvents := make([]calendardomain.Event, len(events))
+	for i, event := range events {
+		dEvents[i] = toDomain(event)
+	}
+
+	return dEvents, err
 }
 
-func (r *Repository) Create(ctx context.Context, event *domain.CalendarEvent) error {
-	return r.db.WithContext(ctx).Create(event).Error
+func (r *Repository) Save(ctx context.Context, event *calendardomain.Event) error {
+	e := toModel(*event)
+	return r.db.WithContext(ctx).Create(e).Error
 }
 
-func (r *Repository) Update(ctx context.Context, event *domain.CalendarEvent) error {
-	return r.db.WithContext(ctx).Save(event).Error
+func (r *Repository) Update(ctx context.Context, event *calendardomain.Event) error {
+	e := toModel(*event)
+	return r.db.WithContext(ctx).Save(e).Error
 }
 
 func (r *Repository) Delete(ctx context.Context, eventId uint) error {
-	return r.db.WithContext(ctx).Delete(&domain.CalendarEvent{}, eventId).Error
+	return r.db.WithContext(ctx).Delete(&Event{}, eventId).Error
 }
 
-func (r *Repository) GetByID(ctx context.Context, eventID uint) (*domain.CalendarEvent, error) {
-	var event domain.CalendarEvent
+func (r *Repository) GetByID(ctx context.Context, eventID uint) (*calendardomain.Event, error) {
+	var event Event
+
 	err := r.db.WithContext(ctx).First(&event, eventID).Error
 	if err != nil {
 		return nil, err
 	}
 
-	return &event, nil
+	dEvent := toDomain(event)
+
+	return &dEvent, nil
 }
 
-func (r *Repository) GetByDateRange(ctx context.Context, userID uint, start, end time.Time) ([]domain.CalendarEvent, error) {
-	var events []domain.CalendarEvent
+func (r *Repository) GetByDateRange(ctx context.Context, userID uint, start, end time.Time) ([]calendardomain.Event, error) {
+	var events []Event
+
 	err := r.db.WithContext(ctx).Where("user_id = ? AND date >= ? AND date < ?", userID, start, end).Find(&events).Error
 	if err != nil {
 		return nil, err
 	}
 
-	return events, nil
+	dEvents := make([]calendardomain.Event, len(events))
+	for i, event := range events {
+		dEvents[i] = toDomain(event)
+	}
+
+	return dEvents, err
 }

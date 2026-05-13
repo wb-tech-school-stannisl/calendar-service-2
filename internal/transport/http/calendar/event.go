@@ -1,8 +1,7 @@
-package controller
+package calendar
 
 import (
-	"calendar-service/internal/domain"
-	"calendar-service/internal/dto/event"
+	calendarservice "calendar-service/internal/service/calendar"
 	"context"
 	"log"
 	"net/http"
@@ -12,26 +11,31 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-type EventController struct {
-	calendarUseCase domain.CalendarUseCase
+type EventHandler struct {
+	calendarService calendarservice.Service
 }
 
-func NewEventController(useCase domain.CalendarUseCase) *EventController {
-	return &EventController{calendarUseCase: useCase}
+func NewEventHandler(useCase calendarservice.Service) *EventHandler {
+	return &EventHandler{calendarService: useCase}
 }
 
-func (h *EventController) CreateEvent(c *gin.Context) {
+func (h *EventHandler) CreateEvent(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
 	defer cancel()
 
-	var req event.CreateEventRequest
+	var req CreateEventRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
 		return
 	}
 
-	response, err := h.calendarUseCase.CreateEvent(ctx, &req)
-	// добавить детальную обработку ошибок и сами ошибки
+	event, err := createReqToDomain(req)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
+		return
+	}
+
+	response, err := h.calendarService.CreateEvent(ctx, event)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
 		return
@@ -40,7 +44,7 @@ func (h *EventController) CreateEvent(c *gin.Context) {
 	c.JSON(http.StatusCreated, response)
 }
 
-func (ec *EventController) GetEventsByUserId(c *gin.Context) {
+func (h *EventHandler) GetEventsByUserId(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
 	defer cancel()
 
@@ -56,7 +60,7 @@ func (ec *EventController) GetEventsByUserId(c *gin.Context) {
 		return
 	}
 
-	events, err := ec.calendarUseCase.ListEventsForId(ctx, uint(iUserId))
+	events, err := h.calendarService.ListEventsForId(ctx, uint(iUserId))
 	if err != nil {
 		log.Printf("error: %v", err)
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Ошибка"})
@@ -66,17 +70,23 @@ func (ec *EventController) GetEventsByUserId(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"result": events})
 }
 
-func (ec *EventController) UpdateEvent(c *gin.Context) {
+func (h *EventHandler) UpdateEvent(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
 	defer cancel()
 
-	var req event.UpdateEventRequest
+	var req UpdateEventRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
 		return
 	}
 
-	response, err := ec.calendarUseCase.UpdateEvent(ctx, &req)
+	event, err := updateReqToDomain(req)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
+		return
+	}
+
+	response, err := h.calendarService.UpdateEvent(ctx, event)
 	if err != nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Ошибка бизнес логики"})
 		return
@@ -85,7 +95,7 @@ func (ec *EventController) UpdateEvent(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"result": response})
 }
 
-func (ec *EventController) DeleteEvent(c *gin.Context) {
+func (h *EventHandler) DeleteEvent(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
 	defer cancel()
 
@@ -101,7 +111,7 @@ func (ec *EventController) DeleteEvent(c *gin.Context) {
 		return
 	}
 
-	if err := ec.calendarUseCase.DeleteEvent(ctx, uint(uEventId)); err != nil {
+	if err := h.calendarService.DeleteEvent(ctx, uint(uEventId)); err != nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Ошибка бизнес логики"})
 		return
 	}
@@ -109,7 +119,7 @@ func (ec *EventController) DeleteEvent(c *gin.Context) {
 	c.JSON(http.StatusNoContent, gin.H{"result": "success"})
 }
 
-func (ec *EventController) GetEventsForDay(c *gin.Context) {
+func (h *EventHandler) GetEventsForDay(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
 	defer cancel()
 
@@ -133,7 +143,7 @@ func (ec *EventController) GetEventsForDay(c *gin.Context) {
 		return
 	}
 
-	events, err := ec.calendarUseCase.GetEventsForDay(ctx, uint(iUserID), date)
+	events, err := h.calendarService.GetEventsForDay(ctx, uint(iUserID), date)
 	if err != nil {
 		log.Printf("Get events for day error: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get events"})
@@ -143,7 +153,7 @@ func (ec *EventController) GetEventsForDay(c *gin.Context) {
 	c.JSON(http.StatusOK, events)
 }
 
-func (ec *EventController) GetEventsForWeek(c *gin.Context) {
+func (h *EventHandler) GetEventsForWeek(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
 	defer cancel()
 
@@ -167,7 +177,7 @@ func (ec *EventController) GetEventsForWeek(c *gin.Context) {
 		return
 	}
 
-	events, err := ec.calendarUseCase.GetEventsForWeek(ctx, uint(iUserID), date)
+	events, err := h.calendarService.GetEventsForWeek(ctx, uint(iUserID), date)
 	if err != nil {
 		log.Printf("Get events for week error: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get events"})
@@ -177,7 +187,7 @@ func (ec *EventController) GetEventsForWeek(c *gin.Context) {
 	c.JSON(http.StatusOK, events)
 }
 
-func (ec *EventController) GetEventsForMonth(c *gin.Context) {
+func (h *EventHandler) GetEventsForMonth(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
 	defer cancel()
 
@@ -201,7 +211,7 @@ func (ec *EventController) GetEventsForMonth(c *gin.Context) {
 		return
 	}
 
-	events, err := ec.calendarUseCase.GetEventsForMonth(ctx, uint(iUserID), date)
+	events, err := h.calendarService.GetEventsForMonth(ctx, uint(iUserID), date)
 	if err != nil {
 		log.Printf("Get events for month error: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get events"})

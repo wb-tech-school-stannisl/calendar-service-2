@@ -1,4 +1,4 @@
-package event
+package calendar
 
 type EventResponse struct {
 	ID    uint   `json:"id"`

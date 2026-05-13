@@ -1,4 +1,4 @@
-package event
+package calendar
 
 import (
 	"testing"
@@ -17,13 +17,13 @@ func TestEventDTO(t *testing.T) {
 			request: CreateEventRequest{
 				Title:  "Test Event",
 				Date:   "2024-01-01",
-				UserId: 1,
+				UserID: 1,
 			},
 			validate: func(t *testing.T, req interface{}) {
 				r := req.(CreateEventRequest)
 				assert.NotEmpty(t, r.Title)
 				assert.NotEmpty(t, r.Date)
-				assert.NotZero(t, r.UserId)
+				assert.NotZero(t, r.UserID)
 			},
 		},
 		{

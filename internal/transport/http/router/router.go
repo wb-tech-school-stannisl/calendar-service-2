@@ -1,7 +1,7 @@
 package router
 
 import (
-	"calendar-service/internal/transport/controller"
+	"calendar-service/internal/transport/http/calendar"
 	"context"
 	"net/http"
 
@@ -11,10 +11,10 @@ import (
 type Router struct {
 	server          *http.Server
 	engine          *gin.Engine
-	eventController *controller.EventController
+	eventController *calendar.EventHandler
 }
 
-func NewRouter(eventController *controller.EventController) *Router {
+func NewRouter(eventController *calendar.EventHandler) *Router {
 
 	return &Router{
 		engine:          gin.New(),
