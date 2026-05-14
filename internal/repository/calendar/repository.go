@@ -44,12 +44,12 @@ func (r *Repository) GetAllByUserId(ctx context.Context, userId uint) ([]calenda
 
 func (r *Repository) Save(ctx context.Context, event *calendardomain.Event) error {
 	e := toModel(*event)
-	return r.db.WithContext(ctx).Create(e).Error
+	return r.db.WithContext(ctx).Create(&e).Error
 }
 
 func (r *Repository) Update(ctx context.Context, event *calendardomain.Event) error {
 	e := toModel(*event)
-	return r.db.WithContext(ctx).Save(e).Error
+	return r.db.WithContext(ctx).Save(&e).Error
 }
 
 func (r *Repository) Delete(ctx context.Context, eventId uint) error {
@@ -83,4 +83,29 @@ func (r *Repository) GetByDateRange(ctx context.Context, userID uint, start, end
 	}
 
 	return dEvents, err
+}
+
+func (r *Repository) GetExpired(ctx context.Context, end time.Time) ([]calendardomain.Event, error) {
+	var events []Event
+
+	err := r.db.WithContext(ctx).Where("date < ? AND status <> 'archived'", end).Find(&events).Error
+	if err != nil {
+		return nil, err
+	}
+
+	dEvents := make([]calendardomain.Event, len(events))
+	for i, event := range events {
+		dEvents[i] = toDomain(event)
+	}
+
+	return dEvents, err
+}
+
+func (r *Repository) ArchiveBatch(ctx context.Context, ids []uint, maxBatch int) error {
+	return r.db.WithContext(ctx).
+		Model(&Event{}).
+		Where("id IN ?", ids).
+		Update("status", "archived").
+		Limit(maxBatch).
+		Error
 }

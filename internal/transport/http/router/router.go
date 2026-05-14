@@ -2,45 +2,31 @@ package router
 
 import (
 	"calendar-service/internal/transport/http/calendar"
-	"context"
-	"net/http"
 
 	"github.com/gin-gonic/gin"
 )
 
 type Router struct {
-	server          *http.Server
 	engine          *gin.Engine
 	eventController *calendar.EventHandler
 }
 
 func NewRouter(eventController *calendar.EventHandler) *Router {
-
-	return &Router{
+	r := &Router{
 		engine:          gin.New(),
 		eventController: eventController,
 	}
+	r.setupRoutes()
+	return r
 }
 
-func (r *Router) Shutdown(ctx context.Context) error {
-	if r.server != nil {
-		return r.server.Shutdown(ctx)
-	}
-	return nil
+func (r *Router) Handler() *gin.Engine {
+	return r.engine
 }
 
-func (r *Router) SetupRoutes() {
+func (r *Router) setupRoutes() {
 	v1 := r.engine.Group("")
 	{
-
-		/*
-			POST /create_event — создание нового события;
-			POST /update_event — обновление существующего;
-			POST /delete_event — удаление;
-			GET /events_for_day — получить все события на день;
-			GET /events_for_week — события на неделю;
-			GET /events_for_month — события на месяц.
-		*/
 		events := v1.Group("")
 		{
 			events.GET("/events_by_id/:id", r.eventController.GetEventsByUserId)
@@ -52,12 +38,4 @@ func (r *Router) SetupRoutes() {
 			events.GET("/events_for_day", r.eventController.GetEventsForDay)
 		}
 	}
-}
-
-func (r *Router) Run(addr string) error {
-	r.server = &http.Server{
-		Addr:    addr,
-		Handler: r.engine,
-	}
-	return r.server.ListenAndServe()
 }

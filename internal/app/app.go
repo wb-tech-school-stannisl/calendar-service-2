@@ -18,22 +18,34 @@ type App struct {
 }
 
 func NewApp(ctx context.Context, cfg *config.Config, log *logger.AsyncLogger) *App {
-	return &App{
-		server: &http.Server{Addr: ":" + cfg.Port},
-		di:     newDiContainer(ctx, cfg, log),
-		log:    log,
-		cfg:    cfg,
+	a := &App{
+		di:  newDiContainer(ctx, cfg, log),
+		log: log,
+		cfg: cfg,
 	}
+
+	a.server = &http.Server{
+		Addr:    ":" + cfg.Port,
+		Handler: a.di.Router().Handler(),
+	}
+
+	return a
 }
 
 func (a *App) Run(ctx context.Context) error {
 	errg, ctx := errgroup.WithContext(ctx)
 
 	errg.Go(func() error {
+		a.log.Info("starting server")
 		if err := a.server.ListenAndServe(); err != nil {
 			return err
 		}
 		return nil
+	})
+
+	errg.Go(func() error {
+		a.log.Info("starting event archiver")
+		return a.di.EventProcessor().Run(ctx, 10)
 	})
 
 	errg.Go(func() error {
@@ -47,6 +59,7 @@ func (a *App) Run(ctx context.Context) error {
 }
 
 func (a *App) Close(ctx context.Context) error {
+	a.log.Info("shutting down server")
 	if err := a.server.Shutdown(ctx); err != nil {
 		return err
 	}

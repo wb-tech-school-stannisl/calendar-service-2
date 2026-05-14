@@ -23,7 +23,9 @@ type diContainer struct {
 
 	repo *calendarrepository.Repository
 
-	service *calendarservice.Service
+	service   *calendarservice.Service
+	processor *calendarservice.EventProcessor
+	reminder  *calendarservice.Worker
 
 	handler *calendarhandler.EventHandler
 
@@ -54,6 +56,15 @@ func (d *diContainer) DB() *gorm.DB {
 	return db
 }
 
+func (d *diContainer) EventProcessor() *calendarservice.EventProcessor {
+	if d.processor != nil {
+		return d.processor
+	}
+
+	d.processor = calendarservice.NewEventProcessor(d.CalendarRepository(), d.log)
+	return d.processor
+}
+
 func (d *diContainer) CalendarRepository() *calendarrepository.Repository {
 	if d.repo != nil {
 		return d.repo
@@ -68,7 +79,7 @@ func (d *diContainer) CalendarService() *calendarservice.Service {
 		return d.service
 	}
 
-	d.service = calendarservice.NewUseCase(d.CalendarRepository())
+	d.service = calendarservice.NewUseCase(d.CalendarRepository(), d.Reminder())
 	return d.service
 }
 
@@ -87,7 +98,15 @@ func (d *diContainer) Router() *calendarrouter.Router {
 	}
 
 	d.router = calendarrouter.NewRouter(d.CalendarHandler())
-	d.router.SetupRoutes()
 
 	return d.router
+}
+
+func (d *diContainer) Reminder() *calendarservice.Worker {
+	if d.reminder != nil {
+		return d.reminder
+	}
+
+	d.reminder = calendarservice.NewWorker(d.log)
+	return d.reminder
 }

@@ -12,11 +12,11 @@ import (
 )
 
 type EventHandler struct {
-	calendarService calendarservice.Service
+	calendarService *calendarservice.Service
 }
 
-func NewEventHandler(useCase calendarservice.Service) *EventHandler {
-	return &EventHandler{calendarService: useCase}
+func NewEventHandler(service *calendarservice.Service) *EventHandler {
+	return &EventHandler{calendarService: service}
 }
 
 func (h *EventHandler) CreateEvent(c *gin.Context) {
@@ -31,6 +31,11 @@ func (h *EventHandler) CreateEvent(c *gin.Context) {
 
 	event, err := createReqToDomain(req)
 	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
+		return
+	}
+
+	if event.Date.Before(time.Now()) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
 		return
 	}

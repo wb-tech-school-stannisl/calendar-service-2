@@ -11,11 +11,13 @@ import (
 
 type Service struct {
 	calendarRepo *calendarrepository.Repository
+	reminder     *Worker
 }
 
-func NewUseCase(repo *calendarrepository.Repository) *Service {
+func NewUseCase(repo *calendarrepository.Repository, reminder *Worker) *Service {
 	return &Service{
 		calendarRepo: repo,
+		reminder:     reminder,
 	}
 }
 
@@ -32,6 +34,8 @@ func (s *Service) CreateEvent(ctx context.Context, event *calendardomain.Event) 
 	if err := s.calendarRepo.Save(ctx, event); err != nil {
 		return nil, err
 	}
+
+	s.reminder.Schedule(event)
 
 	return event, nil
 }
